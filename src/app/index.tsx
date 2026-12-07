@@ -1,11 +1,11 @@
 // src/app/index.tsx
 import { StyleSheet, View } from "react-native";
-import { FoodRescueMap } from "../screens/FoodRescueMap";
+import { RedistributionMapDemoScreen } from "../screens/StorageDemoScreen";
 
-export default function Page() {
+export default function IndexPage() {
   return (
     <View style={styles.container}>
-      <FoodRescueMap />
+      <RedistributionMapDemoScreen />
     </View>
   );
 }
@@ -13,5 +13,6 @@ export default function Page() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: "#121212",
   },
 });
