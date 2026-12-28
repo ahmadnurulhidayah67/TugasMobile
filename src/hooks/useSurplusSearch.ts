@@ -14,7 +14,6 @@ interface SearchViewState {
 export function useSurplusSearch() {
   const [query$] = useState(() => new Subject<string>());
   const [refresh$] = useState(() => new Subject<void>());
-  const items = useFoodStore((s) => s.items);
 
   const [query, setQueryState] = useState("");
   const [state, setState] = useState<SearchViewState>(() => ({
@@ -28,21 +27,33 @@ export function useSurplusSearch() {
       query$,
       refresh$,
       createLocalSearch(() => useFoodStore.getState().items),
-    ).subscribe((event) => {
-      setState((prev) => {
-        if (event.status === "loading") return { ...prev, loading: true, error: null };
-        if (event.status === "success")
-          return { results: event.results, loading: false, error: null };
-        return { ...prev, loading: false, error: event.message };
-      });
+    ).subscribe({
+      next: (event) => {
+        setState((prev) => {
+          if (event.status === "loading") return { ...prev, loading: true, error: null };
+          if (event.status === "success")
+            return { results: event.results, loading: false, error: null };
+          return { ...prev, loading: false, error: event.message };
+        });
+      },
+      // Check 1: galat tak terduga tidak boleh crash; tampilkan pesan.
+      error: () =>
+        setState((prev) => ({ ...prev, loading: false, error: "Pencarian gagal. Coba lagi." })),
     });
-    return () => subscription.unsubscribe(); // cleanup
-  }, [query$, refresh$]);
 
-  // Data sumber berubah (event real-time) -> segarkan hasil tanpa menunggu ketikan.
-  useEffect(() => {
-    refresh$.next();
-  }, [items, refresh$]);
+    // Data sumber berubah (event real-time) -> segarkan hasil. Langganan store langsung
+    // (bukan selector) agar hook ini TIDAK ikut render ulang pada setiap perubahan items.
+    const unsubscribeStore = useFoodStore.subscribe((next, prev) => {
+      if (next.items !== prev.items) refresh$.next();
+    });
+
+    // Zero Memory Leak: lepas RxJS + langganan store. Subject sengaja tidak di-complete
+    // agar tetap valid saat React StrictMode menjalankan ulang efek.
+    return () => {
+      unsubscribeStore();
+      subscription.unsubscribe();
+    };
+  }, [query$, refresh$]);
 
   const setQuery = useCallback(
     (text: string) => {

@@ -18,6 +18,36 @@ export interface FoodState {
   pendingClaimIds: string[];
 }
 
+/**
+ * Batas jumlah item di memori. Tanpa batas, server yang terus mengirim surplus_added
+ * membuat daftar (dan peta) membesar tanpa henti: kebocoran memori "logis".
+ */
+export const MAX_ITEMS = 200;
+
+/**
+ * Pangkas item terlama sampai <= max. Yang dibuang lebih dulu: item sudah diklaim dan
+ * sudah dikonfirmasi server; baru setelah itu item tersedia terlama. Item yang masih
+ * menunggu sinkron tidak pernah dibuang (kehilangan klaim offline = kehilangan data).
+ * Urutan array: terbaru di depan.
+ */
+export function trimItems(items: SurplusItem[], max: number = MAX_ITEMS): SurplusItem[] {
+  let excess = items.length - max;
+  if (excess <= 0) return items;
+  const drop = new Set<string>();
+  const sweep = (canDrop: (i: SurplusItem) => boolean) => {
+    for (let k = items.length - 1; k >= 0 && excess > 0; k--) {
+      const item = items[k]!;
+      if (!drop.has(item.id) && canDrop(item)) {
+        drop.add(item.id);
+        excess -= 1;
+      }
+    }
+  };
+  sweep((i) => i.status === "claimed" && !i.pendingSync);
+  sweep((i) => !i.pendingSync);
+  return items.filter((i) => !drop.has(i.id));
+}
+
 export function createInitialState(seed: SurplusItem[]): FoodState {
   return {
     items: seed,
@@ -43,7 +73,7 @@ export function reduceEvent(
       const items = exists
         ? state.items.map((i) => (i.id === incoming.id ? incoming : i))
         : [incoming, ...state.items];
-      return { ...state, items, lastSyncAt: now };
+      return { ...state, items: trimItems(items), lastSyncAt: now };
     }
     case "surplus_claimed":
       return {

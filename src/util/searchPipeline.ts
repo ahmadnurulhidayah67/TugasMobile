@@ -40,6 +40,7 @@ const FAILED: SearchEvent = {
  * - switchMap           : pencarian lama dibatalkan saat query baru datang
  *                         (mencegah hasil lama menimpa hasil baru / race condition)
  * - catchError di DALAM switchMap: galat satu pencarian tidak mematikan stream.
+ * - LOADING hanya dipancarkan untuk query baru (bukan untuk penyegaran data).
  */
 export function createSearchPipeline(
   query$: Observable<string>,
@@ -54,25 +55,37 @@ export function createSearchPipeline(
     distinctUntilChanged(),
   );
 
-  return combineLatest([committedQuery$, refresh$.pipe(startWith(undefined))]).pipe(
-    switchMap(([query]) =>
-      search(query).pipe(
-        map((results): SearchEvent => ({ status: "success", results })),
-        startWith(LOADING),
-        catchError(() => of(FAILED)),
-      ),
-    ),
-  );
+  // defer: `lastQuery` milik setiap langganan, bukan dibagi antar pemanggil.
+  return defer(() => {
+    let lastQuery: string | null = null;
+    return combineLatest([committedQuery$, refresh$.pipe(startWith(undefined))]).pipe(
+      switchMap(([query]) => {
+        // "Mencari…" hanya untuk query baru. Penyegaran karena data berubah dilakukan
+        // diam-diam, supaya teks status tidak berkedip & tidak ada render ekstra.
+        const isNewQuery = query !== lastQuery;
+        lastQuery = query;
+        const result$ = search(query).pipe(
+          map((results): SearchEvent => ({ status: "success", results })),
+          catchError(() => of(FAILED)),
+        );
+        return isNewQuery ? result$.pipe(startWith(LOADING)) : result$;
+      }),
+    );
+  });
 }
 
 /**
- * Pencarian lokal atas data store. `latencyMs` meniru latensi jaringan agar
- * efek switchMap (pembatalan) terlihat; set 0 jika tidak diperlukan.
+ * Pencarian lokal atas data store. Default tanpa latensi: data sudah di memori, dan
+ * latensi buatan akan menunda pembaruan optimistis (mis. tombol Klaim baru berubah
+ * sekian ms setelah ditekan). `latencyMs` > 0 hanya untuk meniru jaringan/backend
+ * agar efek pembatalan switchMap bisa diamati.
  */
 export function createLocalSearch(
   getItems: () => readonly SurplusItem[],
-  latencyMs = 150,
+  latencyMs = 0,
 ): SearchFn {
-  return (query) =>
-    defer(() => of(filterSurplus(getItems(), query))).pipe(delay(latencyMs));
+  return (query) => {
+    const result$ = defer(() => of(filterSurplus(getItems(), query)));
+    return latencyMs > 0 ? result$.pipe(delay(latencyMs)) : result$;
+  };
 }

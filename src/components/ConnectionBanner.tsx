@@ -86,6 +86,8 @@ function ConnectionBannerBase({ connection, lastSyncAt, pendingCount }: Props) {
     <Animated.View
       layout={LinearTransition.duration(200)}
       style={[styles.box, tone]}
+      // accessible: judul + detail dibaca pembaca layar sebagai SATU pengumuman.
+      accessible
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
     >

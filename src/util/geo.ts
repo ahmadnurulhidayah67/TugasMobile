@@ -24,3 +24,17 @@ export function formatDistance(km: number): string {
   if (!Number.isFinite(km)) return "—";
   return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1).replace(".", ",")} km`;
 }
+
+/** Item berstatus "available" terdekat dari titik `from`; null jika tidak ada. */
+export function nearestAvailable<T extends LatLng & { status: string }>(
+  from: LatLng,
+  items: readonly T[],
+): { item: T; km: number } | null {
+  let best: { item: T; km: number } | null = null;
+  for (const item of items) {
+    if (item.status !== "available") continue;
+    const km = haversineKm(from, item);
+    if (!best || km < best.km) best = { item, km };
+  }
+  return best;
+}

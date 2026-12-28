@@ -34,7 +34,14 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@react-native/jest-preset": "^0.88.2",
+    "@testing-library/react-native": "^14.2.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.12",
     "@types/react": "~19.3.0",
+    "jest": "^30.5.2",
+    "jest-expo": "~58.0.17",
+    "test-renderer": "^1.3.4",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -43,7 +50,11 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "test:coverage": "jest --coverage",
+    "test:perf": "jest __tests__/perf"
   },
   "private": true
 }
