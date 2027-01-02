@@ -1,56 +1,69 @@
-# Welcome to your Expo app 👋
+# ZeroWaste Food: paket Pertemuan 13 dan 14
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Isi paket ini menimpa/menambah berkas di proyek Anda (struktur folder sama dengan proyek).
 
-## Get started
+## 1. Salin berkas
 
-1. Install dependencies
+Salin isi folder ini ke akar proyek `mobileProyek`. Pilih **Replace** jika ditanya.
 
-   ```bash
-   npm install
-   ```
+| Lokasi | Keterangan |
+| --- | --- |
+| `src/**` | 14 berkas hasil refactor P13 (7 komponen, 2 hook, 1 layar, 2 store, 2 util). Berkas lain tidak berubah |
+| `__tests__/**` | 15 berkas uji (unit, integrasi, anggaran render) |
+| `jest.config.js`, `jest.setup.ts` | Konfigurasi Jest + mock modul native |
+| `eas.json` | Profil build `preview` (APK) |
+| `package.json.tambahan` | Skrip yang perlu ditambahkan ke `package.json` |
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## 2. Pasang dependensi uji
 
 ```bash
-npm run reset-project
+npm install --save-dev jest@^30 @types/jest@^30 @types/node jest-expo@~58.0.17 @react-native/jest-preset@^0.88.2 @testing-library/react-native test-renderer
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Lalu:
 
-### Other setup steps
+1. Salin blok `"scripts"` dari `package.json.tambahan` ke `package.json`.
+2. Di `tsconfig.json`, tambahkan di dalam `compilerOptions`: `"types": ["jest", "node"]`.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## 3. Jalankan
 
-## Learn more
+```bash
+npm test               # 116 tes, 14 suite
+npm run test:coverage  # laporan cakupan
+npm run test:perf      # hanya anggaran render (mencetak baris [PROFIL])
+npm run typecheck
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+## 4. Build APK (Expo EAS)
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npm install -g eas-cli
+eas login
+eas init                # ikuti instruksi yang tampil (app.config.js dinamis: tambahkan extra.eas.projectId secara manual)
+eas env:create --name GOOGLE_MAPS_API_KEY --environment preview --visibility secret
+eas build --platform android --profile preview
+```
 
-## Join the community
+Hasilnya tautan unduhan `.apk` untuk dipasang di HP Android.
 
-Join our community of developers creating universal apps.
+**Penting:** di APK mandiri, Google Maps Android **butuh API key sendiri**. Expo Go memakai key miliknya, jadi peta tampil di Expo Go tetapi bisa kosong di APK bila `GOOGLE_MAPS_API_KEY` tidak diisi. Jangan menaruh key di kode atau di Git.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## 5. Ringkasan perubahan P13
+
+| Temuan audit | Perbaikan |
+| --- | --- |
+| Layar render ulang tiap event kurir; banner ikut render 10x per 10 event | Layar dipecah: `ConnectionStatus`, `CourierPanel`, `SimulationToggle`, `SearchBox`, `SurplusRow`. Selector presisi di `store/selectors.ts` |
+| Marker peta dibuat ulang tiap kurir bergerak | `ItemMarkers` dan `CourierMarker` terpisah + `tracksViewChanges={false}` |
+| Daftar `items` bisa membesar tanpa batas | `trimItems` + `MAX_ITEMS = 200` (klaim yang menunggu sinkron tidak pernah dibuang) |
+| Cleanup `useRealtimeSync` membuat store tertinggal "online" | `disconnect()` dipanggil sebelum `unsubscribe()` |
+| Tombol Klaim baru berubah 150 ms setelah ditekan | Pencarian lokal tanpa latensi buatan |
+| Teks "Mencari…" berkedip tiap event real-time | `loading` hanya untuk query baru |
+| Hook pencarian render ulang tiap perubahan `items` | Memakai `store.subscribe`, bukan selector |
+| Banner koneksi tidak dibaca pembaca layar sebagai satu kesatuan | `accessible` pada banner |
+| Langganan RxJS tanpa handler `error` | Handler eksplisit di `useRealtimeSync` dan `useSurplusSearch` |
+
+## 6. Yang belum dibuktikan
+
+- Pengukuran 16 ms **di HP** (butuh React DevTools Profiler / Perf Monitor di perangkat). Angka di `test:perf` berasal dari lingkungan uji Node, hanya untuk perbandingan sebelum/sesudah.
+- Build EAS belum dijalankan (butuh akun Expo Anda).
+- Peta, GPS, dan WebSocket asli tidak diuji otomatis (modul native di-mock).
