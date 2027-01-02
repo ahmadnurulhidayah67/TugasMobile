@@ -1,4 +1,4 @@
-# ZeroWaste Food: paket Pertemuan 13 dan 14
+# ZeroWaste Food:
 
 Isi paket ini menimpa/menambah berkas di proyek Anda (struktur folder sama dengan proyek).
 
@@ -47,23 +47,3 @@ eas build --platform android --profile preview
 Hasilnya tautan unduhan `.apk` untuk dipasang di HP Android.
 
 **Penting:** di APK mandiri, Google Maps Android **butuh API key sendiri**. Expo Go memakai key miliknya, jadi peta tampil di Expo Go tetapi bisa kosong di APK bila `GOOGLE_MAPS_API_KEY` tidak diisi. Jangan menaruh key di kode atau di Git.
-
-## 5. Ringkasan perubahan P13
-
-| Temuan audit | Perbaikan |
-| --- | --- |
-| Layar render ulang tiap event kurir; banner ikut render 10x per 10 event | Layar dipecah: `ConnectionStatus`, `CourierPanel`, `SimulationToggle`, `SearchBox`, `SurplusRow`. Selector presisi di `store/selectors.ts` |
-| Marker peta dibuat ulang tiap kurir bergerak | `ItemMarkers` dan `CourierMarker` terpisah + `tracksViewChanges={false}` |
-| Daftar `items` bisa membesar tanpa batas | `trimItems` + `MAX_ITEMS = 200` (klaim yang menunggu sinkron tidak pernah dibuang) |
-| Cleanup `useRealtimeSync` membuat store tertinggal "online" | `disconnect()` dipanggil sebelum `unsubscribe()` |
-| Tombol Klaim baru berubah 150 ms setelah ditekan | Pencarian lokal tanpa latensi buatan |
-| Teks "Mencari…" berkedip tiap event real-time | `loading` hanya untuk query baru |
-| Hook pencarian render ulang tiap perubahan `items` | Memakai `store.subscribe`, bukan selector |
-| Banner koneksi tidak dibaca pembaca layar sebagai satu kesatuan | `accessible` pada banner |
-| Langganan RxJS tanpa handler `error` | Handler eksplisit di `useRealtimeSync` dan `useSurplusSearch` |
-
-## 6. Yang belum dibuktikan
-
-- Pengukuran 16 ms **di HP** (butuh React DevTools Profiler / Perf Monitor di perangkat). Angka di `test:perf` berasal dari lingkungan uji Node, hanya untuk perbandingan sebelum/sesudah.
-- Build EAS belum dijalankan (butuh akun Expo Anda).
-- Peta, GPS, dan WebSocket asli tidak diuji otomatis (modul native di-mock).
